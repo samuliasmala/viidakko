@@ -1,0 +1,16 @@
+{
+  "name": "Viidakkopuu",
+  "shape": "tree",
+  "trunkHeight": 13,
+  "trunkRadius": 0.45,
+  "canopyRadius": 5,
+  "canopyHeight": 3,
+  "clusters": 18,
+  "clusterSize": 3.4,
+  "colors": { "stem": "#6d4c33", "leaf": "#2f7a2a", "tip": "#69b23c" },
+  "colorVariation": 0.15,
+  "sway": { "amount": 0.15, "speed": 0.6 },
+  "baseDensity": 2.5,
+  "drawDistance": 260,
+  "castShadow": true
+}

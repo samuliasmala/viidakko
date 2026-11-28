@@ -24,6 +24,7 @@ voi sukeltaa. Uusia alueita ja eläimiä lisätään jatkuvasti.
 content/
   world.json            maailman kartta: maasto, taivas, vesi, alueet, näkökohdat, vakiolennon reitti
   regions/<alue>.json   alueen ilme: värit, sumu, valo, maasto, kasvillisuus, eläimet
+  plants/<kasvi>.json   kasvilaji: muoto (kelp, rosette, tree), koko, värit, huojunta, tiheys
   animals/<eläin>.json  malli, koko, käyttäytyminen
 assets/
   models/               .glb-mallit
@@ -33,6 +34,7 @@ src/
     content/            skeemat (schema.ts), tarkistus ja lataus
     world/              maaston korkeusfunktio, lohkot, Web Worker
     env/                taivas, sumu, valot, vedenpinta
+    vegetation/         kasvien sijoittelu (scatter.ts), muodot (shapes.ts), instansointi ja huojunta
   quality/              laatuprofiilit, laitteen arvaus (detect.ts), säädin (governor.ts)
 tools/                  apuskriptit (mallien teko ja pakkaus, sisällön tarkistus)
 bench/results.jsonl     vakiolentojen tulokset (dev-palvelin kirjoittaa)
@@ -158,8 +160,10 @@ Valitse aina kevyin taso, jolla toive toteutuu.
 - `npm run build` tekee julkaistavan version (`dist/`).
 - Näppäimet: H mittarit, 1–9 `world.json`:n näkökohdat.
 - `?bench=1` lentää vakioreitin maailman läpi ja näyttää kuvataajuuden ja piirtomäärät.
-  `&device=nimi` nimeää laitteen, `&loops=4` toistaa reitin (lämpenemistesti).
-  Tulos tallentuu tiedostoon `bench/results.jsonl`.
+  `&device=nimi` nimeää laitteen, `&loops=3` toistaa reitin (noin 5 min lämpenemistesti).
+  Tulos näyttää kuvataajuuden myös reitin kymmenelle osuudelle. Tulos tallentuu
+  tiedostoon `bench/results.jsonl`.
+- `?leaves=solid|cutout` vaihtaa lehtien tekotavan vertailua varten.
 
 ## Ennen kuin sanot, että on valmista
 

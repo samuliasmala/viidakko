@@ -1,0 +1,15 @@
+{
+  "name": "Banaanipensas",
+  "shape": "rosette",
+  "leaves": 7,
+  "leafLength": 2.2,
+  "leafWidth": 0.7,
+  "lift": 45,
+  "droop": 0.5,
+  "colors": { "stem": "#4c7a2c", "leaf": "#3f9a34", "tip": "#8ccf4e" },
+  "colorVariation": 0.12,
+  "sway": { "amount": 0.12, "speed": 0.8 },
+  "baseDensity": 18,
+  "drawDistance": 80,
+  "castShadow": true
+}

@@ -9,6 +9,8 @@ export interface HudStats {
   distanceScale: number;
   viewDistance: number;
   chunks: number;
+  plants: number;
+  leafStyle: string;
   mode: string;
   position: { x: number; y: number; z: number };
 }
@@ -47,7 +49,7 @@ export class Hud {
       `geometriat ${mem.geometries}  ·  tekstuurit ${mem.textures}` +
         (mem.total ? `  ·  GPU-muisti ${(mem.total / 1048576).toFixed(0)} Mt` : ''),
       heap ? `JS-muisti ${(heap / 1048576).toFixed(0)} Mt` : 'JS-muisti –',
-      `lohkot ${s.chunks}  ·  ${s.mode === 'swim' ? 'uinti' : 'kävely'}`,
+      `lohkot ${s.chunks}  ·  kasvit ${formatCount(s.plants)} (${s.leafStyle})  ·  ${s.mode === 'swim' ? 'uinti' : 'kävely'}`,
       `paikka ${s.position.x.toFixed(0)}, ${s.position.y.toFixed(1)}, ${s.position.z.toFixed(0)}`,
     ];
     this.el.textContent = lines.join('\n');

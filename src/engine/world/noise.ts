@@ -46,6 +46,13 @@ export function fbm(seed: number, x: number, z: number, octaves: number): number
   return sum / norm;
 }
 
+/** Merkkijonon tiiviste (FNV-1a), sama joka laitteella. */
+export function hashString(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
 /** Deterministinen satunnaislukugeneraattori (mulberry32). */
 export function rng(seed: number): () => number {
   let a = seed | 0;

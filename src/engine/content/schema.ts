@@ -76,12 +76,76 @@ export const worldSchema = z.strictObject({
   }),
 });
 
+const range = (min: number) => z.tuple([z.number().min(min), z.number().min(min)])
+  .refine(([a, b]) => a <= b, 'Ensimmäinen luku ei saa olla suurempi kuin toinen');
+
+const vegetationRuleSchema = z.strictObject({
+  plant: z.string().min(1),
+  /** Suhteellinen tiheys: 1 = kasvin oma perustiheys. */
+  density: z.number().min(0).max(10),
+  /** Sallittu korkeus merenpinnasta metreinä (negatiivinen = veden alla). */
+  height: range(-1000),
+  /** Suurin sallittu jyrkkyys: nousua metreinä yhtä vaakametriä kohden. */
+  maxSlope: z.number().min(0).default(1),
+  scale: range(0.01),
+  /** 0 = tasaisesti, 1 = selviä ryhmiä ja aukkoja. */
+  clustering: fraction.default(0),
+});
+
 export const regionSchema = z.strictObject({
   name: z.string().min(1),
   seed: z.number().int(),
+  vegetation: z.array(vegetationRuleSchema).default([]),
 });
+
+const plantBase = {
+  name: z.string().min(1),
+  colors: z.strictObject({ stem: hexColor, leaf: hexColor, tip: hexColor }),
+  /** Vaihtelu yksilöiden välillä (0 = kaikki samanvärisiä). */
+  colorVariation: fraction.default(0.1),
+  sway: z.strictObject({ amount: z.number().min(0), speed: z.number().min(0) }),
+  /** Kasveja sataa neliömetriä kohden täydellä tiheydellä. */
+  baseDensity: z.number().positive().max(2000),
+  /** Etäisyys metreinä, jonka jälkeen kasvi häviää (profiili antaa kertoimen). */
+  drawDistance: positive,
+  castShadow: z.boolean().default(false),
+};
+
+export const plantSchema = z.discriminatedUnion('shape', [
+  z.strictObject({
+    ...plantBase,
+    shape: z.literal('kelp'),
+    height: positive,
+    blades: z.number().int().min(0).max(40),
+    bladeLength: positive,
+    bladeWidth: positive,
+  }),
+  z.strictObject({
+    ...plantBase,
+    shape: z.literal('rosette'),
+    leaves: z.number().int().min(1).max(40),
+    leafLength: positive,
+    leafWidth: positive,
+    /** Lehtien nousukulma asteina vaakatasosta. */
+    lift: z.number().min(-30).max(90),
+    /** Kuinka paljon lehden kärki painuu alas (osuutena lehden pituudesta). */
+    droop: z.number().min(0).max(2),
+  }),
+  z.strictObject({
+    ...plantBase,
+    shape: z.literal('tree'),
+    trunkHeight: positive,
+    trunkRadius: positive,
+    canopyRadius: positive,
+    canopyHeight: z.number().min(0),
+    clusters: z.number().int().min(1).max(80),
+    clusterSize: positive,
+  }),
+]);
 
 export type WorldConfig = z.infer<typeof worldSchema>;
 export type TerrainConfig = z.infer<typeof terrainSchema>;
 export type RegionConfig = z.infer<typeof regionSchema>;
+export type VegetationRule = z.infer<typeof vegetationRuleSchema>;
+export type PlantConfig = z.infer<typeof plantSchema>;
 export type Viewpoint = z.infer<typeof viewpointSchema>;

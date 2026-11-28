@@ -1,0 +1,13 @@
+{
+  "name": "Rakkolevä",
+  "shape": "kelp",
+  "height": 9,
+  "blades": 12,
+  "bladeLength": 1.6,
+  "bladeWidth": 0.45,
+  "colors": { "stem": "#6b5a2a", "leaf": "#6f9a2c", "tip": "#c2d24a" },
+  "colorVariation": 0.15,
+  "sway": { "amount": 1.2, "speed": 0.5 },
+  "baseDensity": 25,
+  "drawDistance": 70
+}

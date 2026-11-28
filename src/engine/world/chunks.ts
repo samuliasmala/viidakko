@@ -1,9 +1,12 @@
 import {
-  Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertNodeMaterial, Sphere, Vector3,
+  Box3, BufferAttribute, BufferGeometry, Mesh, MeshLambertNodeMaterial, Sphere, Vector3,
   type Scene,
 } from 'three/webgpu';
-import { attribute, max, mix, positionWorld, smoothstep, uniform } from 'three/tsl';
+import { attribute } from 'three/tsl';
+import { setWaterTint, underwaterTint } from '../env/water-tint.ts';
+import type { Content } from '../content/parse.ts';
 import type { WorldConfig } from '../content/schema.ts';
+import type { Vegetation } from '../vegetation/vegetation.ts';
 import type { QualityProfile } from '../../quality/profiles.ts';
 import type { ChunkRequest, ChunkResult } from './chunk-protocol.ts';
 
@@ -13,11 +16,12 @@ interface Chunk {
   cz: number;
   segments: number;
   version: number;
+  plantVersion: number;
   mesh: Mesh | null;
   pending: number | null;
 }
 
-interface Pending { key: number; segments: number; version: number; size: number }
+interface Pending { key: number; segments: number; version: number; size: number; withPlants: boolean }
 
 interface Wanted { cx: number; cz: number; segments: number; dist: number }
 
@@ -35,23 +39,27 @@ export class ChunkManager {
   private readonly workers: Worker[];
   private readonly scene: Scene;
   private readonly profile: QualityProfile;
-  private readonly waterLevel = uniform(0);
-  private readonly deepColor = uniform(new Color());
   private readonly box = new Box3();
   private readonly wantedPool: Wanted[] = [];
   private readonly wanted: Wanted[] = [];
   private world: WorldConfig;
+  private content: Content;
+  private readonly vegetation: Vegetation;
   private version = 0;
+  /** Näkyvien kasvien määrä edellisellä päivityksellä. */
+  plantCount = 0;
   /** Workereille lähetetyt, vielä palaamattomat pyynnöt (myös hylätyt, koska worker tekee ne silti). */
   private inFlight = 0;
   private nextId = 1;
   private nextWorker = 0;
   private timer = 0;
 
-  constructor(scene: Scene, world: WorldConfig, profile: QualityProfile) {
+  constructor(scene: Scene, content: Content, profile: QualityProfile, vegetation: Vegetation) {
     this.scene = scene;
-    this.world = world;
+    this.content = content;
+    this.world = content.world;
     this.profile = profile;
+    this.vegetation = vegetation;
     const count = Math.max(1, Math.min(3, (navigator.hardwareConcurrency ?? 2) - 1));
     this.workers = Array.from({ length: count }, () => {
       const w = new Worker(new URL('./chunk-worker.ts', import.meta.url), { type: 'module' });
@@ -60,10 +68,8 @@ export class ChunkManager {
     });
 
     this.material = new MeshLambertNodeMaterial();
-    const base = attribute('color', 'vec3');
-    const depth = max(this.waterLevel.sub(positionWorld.y), 0);
-    this.material.colorNode = mix(base, this.deepColor, smoothstep(0, 40, depth).mul(0.35));
-    this.setWorld(world);
+    this.material.colorNode = attribute('color', 'vec3').mul(underwaterTint);
+    this.setContent(content);
   }
 
   get loadedCount(): number {
@@ -77,13 +83,15 @@ export class ChunkManager {
   }
 
   /** Sisältö muuttui: lohkot generoidaan uudelleen, vanhat näkyvät kunnes uudet ovat valmiit. */
-  setWorld(world: WorldConfig): void {
+  setContent(content: Content): void {
+    const world = content.world;
     const resized = world.chunkSize !== this.world.chunkSize;
+    this.content = content;
     this.world = world;
+    this.vegetation.setContent(content);
     this.version++;
     if (resized) for (const chunk of [...this.chunks.values()]) this.remove(chunk);
-    this.waterLevel.value = world.water.level;
-    this.deepColor.value.set(world.water.deepColor);
+    setWaterTint(world);
     this.timer = UPDATE_INTERVAL;
   }
 
@@ -112,18 +120,21 @@ export class ChunkManager {
     }
     wanted.sort(byDistance);
 
+    let plants = 0;
     for (const chunk of this.chunks.values()) {
       const dist = this.chunkDistance(chunk.cx, chunk.cz, position);
       const stale = chunk.version !== this.version && dist > viewDistance;
       if (dist > viewDistance + size || stale) this.remove(chunk);
+      else plants += this.vegetation.updateCounts(chunk.key, dist, viewDistance);
     }
+    this.plantCount = plants;
 
     for (const w of wanted) {
       if (this.inFlight >= MAX_IN_FLIGHT) break;
       const key = chunkKey(w.cx, w.cz);
       let chunk = this.chunks.get(key);
       if (!chunk) {
-        chunk = { key, cx: w.cx, cz: w.cz, segments: 0, version: 0, mesh: null, pending: null };
+        chunk = { key, cx: w.cx, cz: w.cz, segments: 0, version: 0, plantVersion: 0, mesh: null, pending: null };
         this.chunks.set(key, chunk);
       }
       const upToDate = chunk.segments === w.segments && chunk.version === this.version;
@@ -153,10 +164,14 @@ export class ChunkManager {
   private request(chunk: Chunk, segments: number): void {
     const id = this.nextId++;
     const size = this.world.chunkSize;
+    const withPlants = chunk.plantVersion !== this.version;
     chunk.pending = id;
     this.inFlight++;
-    this.pending.set(id, { key: chunk.key, segments, version: this.version, size });
-    const req: ChunkRequest = { id, cx: chunk.cx, cz: chunk.cz, size, segments, terrain: this.world.terrain };
+    this.pending.set(id, { key: chunk.key, segments, version: this.version, size, withPlants });
+    const req: ChunkRequest = {
+      id, cx: chunk.cx, cz: chunk.cz, size, segments, terrain: this.world.terrain, waterLevel: this.world.water.level,
+      vegetation: withPlants ? this.vegetation.layersFor(this.content, chunk.cx, chunk.cz, size) : null,
+    };
     this.workers[this.nextWorker++ % this.workers.length].postMessage(req);
   }
 
@@ -193,6 +208,10 @@ export class ChunkManager {
     }
     chunk.segments = info.segments;
     chunk.version = info.version;
+    if (info.withPlants && result.plants) {
+      this.vegetation.attach(chunk.key, chunk.cx * info.size, chunk.cz * info.size, info.size, result.plants);
+      chunk.plantVersion = info.version;
+    }
   }
 
   private remove(chunk: Chunk): void {
@@ -201,6 +220,7 @@ export class ChunkManager {
       chunk.mesh.geometry.dispose();
     }
     if (chunk.pending !== null) this.pending.delete(chunk.pending);
+    this.vegetation.detach(chunk.key);
     this.chunks.delete(chunk.key);
   }
 }

@@ -4,12 +4,13 @@ import { onContentChange, readContent } from './engine/content/load.ts';
 import type { Content } from './engine/content/parse.ts';
 import { Environment } from './engine/env/environment.ts';
 import { ChunkManager } from './engine/world/chunks.ts';
+import { Vegetation } from './engine/vegetation/vegetation.ts';
 import { Player } from './engine/player.ts';
 import { Input } from './engine/input.ts';
 import { Hud, type HudStats } from './engine/hud.ts';
 import { Bench } from './engine/bench.ts';
 import { ErrorBox, showFatal, showStart } from './engine/overlay.ts';
-import { PROFILES, isQualityLevel } from './quality/profiles.ts';
+import { PROFILES, isQualityLevel, type QualityProfile } from './quality/profiles.ts';
 import { describeGpu, guessLevel, loadSaved, save } from './quality/detect.ts';
 import { Governor } from './quality/governor.ts';
 
@@ -27,7 +28,9 @@ async function start(): Promise<void> {
   const saved = loadSaved();
   const forced = params.get('quality');
   const level = isQualityLevel(forced) ? forced : saved && saved.gpu === gpu ? saved.level : guessLevel(gpu);
-  const profile = PROFILES[level];
+  const leaves = params.get('leaves');
+  const profile: QualityProfile = { ...PROFILES[level] };
+  if (leaves === 'solid' || leaves === 'cutout') profile.leafStyle = leaves;
   const remembered = saved && saved.gpu === gpu && saved.level === level;
 
   const renderer = new WebGPURenderer({ antialias: profile.antialias, forceWebGL: params.has('webgl') });
@@ -42,7 +45,8 @@ async function start(): Promise<void> {
   const camera = new PerspectiveCamera(70, innerWidth / innerHeight, 0.1, profile.viewDistance);
   const env = new Environment(scene, content.world, profile);
   env.enableShadows();
-  const chunks = new ChunkManager(scene, content.world, profile);
+  const vegetation = new Vegetation(scene, profile, profile.leafStyle);
+  const chunks = new ChunkManager(scene, content, profile, vegetation);
   const player = new Player(content.world);
   const input = new Input(renderer.domElement);
   const hud = new Hud();
@@ -85,7 +89,7 @@ async function start(): Promise<void> {
     errorBox.hide();
     content = result.content;
     env.apply(content.world);
-    chunks.setWorld(content.world);
+    chunks.setContent(content);
     player.setWorld(content.world);
   });
 
@@ -99,14 +103,14 @@ async function start(): Promise<void> {
 
   const bench = benchMode
     ? new Bench(content.world, Math.max(1, Number(params.get('loops')) || 1), {
-        device: params.get('device') ?? '', level, backend, gpu,
+        device: params.get('device') ?? '', level, backend, gpu, leafStyle: profile.leafStyle,
         renderScale: governor.renderScale, distanceScale: governor.distanceScale,
       })
     : null;
 
   const stats: HudStats = {
     fps: 0, frameMs: 0, level, backend, renderScale: 1, distanceScale: 1, viewDistance: 0,
-    chunks: 0, mode: 'walk', position: camera.position,
+    chunks: 0, plants: 0, leafStyle: profile.leafStyle, mode: 'walk', position: camera.position,
   };
   let last = performance.now();
   renderer.setAnimationLoop((now: number) => {
@@ -138,6 +142,7 @@ async function start(): Promise<void> {
     stats.distanceScale = governor.distanceScale;
     stats.viewDistance = viewDistance;
     stats.chunks = chunks.loadedCount;
+    stats.plants = chunks.plantCount;
     stats.mode = player.mode;
     hud.update(now, renderer, stats);
   });

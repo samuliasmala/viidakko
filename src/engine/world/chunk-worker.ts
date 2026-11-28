@@ -1,5 +1,6 @@
 import type { ChunkRequest, ChunkResult } from './chunk-protocol.ts';
 import { terrainColor, terrainHeight, terrainPalette, type Rgb } from './terrain.ts';
+import { scatterChunk } from '../vegetation/scatter.ts';
 
 const SKIRT_DEPTH = 3;
 
@@ -82,7 +83,8 @@ function buildChunk(req: ChunkRequest): ChunkResult {
     indices[p++] = b; indices[p++] = sb; indices[p++] = sa;
   }
 
-  return { id: req.id, positions, normals, colors, indices, minY: minY - SKIRT_DEPTH, maxY };
+  const plants = req.vegetation ? scatterChunk(cx, cz, size, terrain, req.waterLevel, req.vegetation) : null;
+  return { id: req.id, positions, normals, colors, indices, minY: minY - SKIRT_DEPTH, maxY, plants };
 }
 
 const scope = self as unknown as {
@@ -92,7 +94,7 @@ const scope = self as unknown as {
 
 scope.onmessage = (event) => {
   const result = buildChunk(event.data);
-  scope.postMessage(result, [
-    result.positions.buffer, result.normals.buffer, result.colors.buffer, result.indices.buffer,
-  ]);
+  const transfer: Transferable[] = [result.positions.buffer, result.normals.buffer, result.colors.buffer, result.indices.buffer];
+  for (const p of result.plants ?? []) transfer.push(p.matrices.buffer, p.colors.buffer);
+  scope.postMessage(result, transfer);
 };
