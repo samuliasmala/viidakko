@@ -126,6 +126,17 @@ Tavoitteet (lähtöarvoja, tarkenna mittaamalla):
   peruslaskutoimituksilla (`src/engine/world/noise.ts`), ei `Math.sin`/`exp`/`pow`-
   funktioilla, koska niiden tulos voi vaihdella selaimittain.
 
+## Ilme
+
+- Ilmeen arvot ovat sisällössä: maailman värit, pilvet, vaahto ja valon väreily
+  (`world.json`), alueen maan sävy ja valoläikät (`ground`), kasvin `translucency`
+  ja `aquatic`. Skeema (`src/engine/content/schema.ts`) antaa oletukset.
+- Yhteiset valaistusarvot ja valon väreily veden alla ovat tiedostossa
+  `src/engine/env/look.ts`. Pintakuviot luetaan yhdestä pienestä kohinakuvasta
+  (`detail-texture.ts`); uusi efekti käyttää sitä eikä tuo omaa tekstuuria.
+- Vedenpinta lukee syvyyden rantakartasta (`shore-map.ts`), ei syvyyspuskurista.
+- Jälkikäsittely (`src/engine/post.ts`) on päällä vain, kun profiilin `bloom` > 0.
+
 ## Toiveiden kolme tasoa
 
 Valitse aina kevyin taso, jolla toive toteutuu.

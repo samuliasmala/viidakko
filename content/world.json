@@ -20,7 +20,7 @@
   "sky": {
     "zenith": "#3d8fd6",
     "horizon": "#bfe3ee",
-    "sun": { "direction": [0.45, 0.75, 0.35], "color": "#fff1d0", "intensity": 0.85, "size": 2.2, "glow": 0.5 },
+    "sun": { "direction": [0.45, 0.75, 0.35], "color": "#fff1d0", "intensity": 0.85, "size": 3.2, "glow": 0.5 },
     "ambient": { "sky": "#dcecff", "ground": "#8a8f5a", "intensity": 0.5 },
     "clouds": { "color": "#ffffff", "shade": "#b9cfe6", "cover": 0.35, "scale": 1, "speed": 1 }
   },

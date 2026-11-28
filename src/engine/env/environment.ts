@@ -177,16 +177,16 @@ export class Environment {
     const sky = mix(this.horizon, this.zenith, smoothstep(0, 0.55, max(dir.y, 0))).add(this.sunColor.mul(disc.mul(4).add(glow)));
 
     // Pilvet ovat taso katsojan yläpuolella; horisontissa ne litistyvät ja haalistuvat.
-    const p = dir.xz.div(max(dir.y, 0).add(0.3)).mul(this.cloudFrequency);
+    const p = dir.xz.div(max(dir.y, 0).add(0.6)).mul(this.cloudFrequency);
     const drift = time.mul(this.cloudSpeed).mul(0.003);
-    const baseUv = p.mul(0.2).add(drift.mul(vec2(1, 0.35)));
-    let density: Node<'float'> = sampleDetail(baseUv).a.mul(0.64).add(sampleDetail(p.mul(0.57).add(drift.mul(vec2(1.7, -0.6)))).r.mul(0.36));
-    if (this.profile.cloudDetail >= 3) density = density.add(sampleDetail(p.mul(1.3).add(drift.mul(vec2(2.4, 0.8)))).g.sub(0.5).mul(0.07));
+    const baseUv = p.mul(0.75).add(drift.mul(vec2(1, 0.35)));
+    let density: Node<'float'> = sampleDetail(baseUv).a.mul(0.64).add(sampleDetail(p.mul(2.1).add(drift.mul(vec2(1.7, -0.6)))).r.mul(0.36));
+    if (this.profile.cloudDetail >= 3) density = density.add(sampleDetail(p.mul(4.6).add(drift.mul(vec2(2.4, 0.8)))).g.sub(0.5).mul(0.07));
     const cover = smoothstep(this.cloudThreshold, this.cloudThreshold.add(0.05), density).mul(smoothstep(0.015, 0.14, dir.y));
     let lit: Node<'float'>;
     if (this.profile.cloudDetail >= 2) {
       // Tiheys auringon suunnassa kertoo, kumpi puoli pilvestä on varjossa.
-      const towardSun = sampleDetail(baseUv.add(this.sunDir.xz.mul(0.035))).a;
+      const towardSun = sampleDetail(baseUv.add(this.sunDir.xz.mul(0.05))).a;
       lit = clamp(sampleDetail(baseUv).a.sub(towardSun).mul(2.6).add(0.72), 0, 1);
     } else {
       lit = float(1).sub(smoothstep(this.cloudThreshold.add(0.1), this.cloudThreshold.add(0.4), density).mul(0.55));
@@ -256,7 +256,8 @@ export class Environment {
     const mirrored = reflect(view.negate(), normal);
     const skyMirror = mix(this.horizon, this.zenith, smoothstep(0, 0.55, max(mirrored.y, 0)));
     const sunMirror = max(dot(mirrored, this.sunDir), 0);
-    let glint: Node<'float'> = pow(sunMirror, 260).mul(3);
+    // Hienot läikät samasta näytteestä antavat pinnalle rakennetta myös kevyimmällä tasolla.
+    let glint: Node<'float'> = pow(sunMirror, 260).mul(3).add(smoothstep(0.88, 0.97, ripplesA.g).mul(fresnel).mul(0.3));
     if (profile.waterDetail >= 2) {
       // Yksittäiset kimalteet auringon sillassa.
       const sparkle = smoothstep(0.8, 0.92, sampleDetail(xz.mul(0.61).add(t.mul(vec2(-0.03, 0.045)))).g);
