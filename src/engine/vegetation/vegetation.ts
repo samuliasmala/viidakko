@@ -9,7 +9,7 @@ import type { Content } from '../content/parse.ts';
 import type { PlantConfig } from '../content/schema.ts';
 import type { QualityProfile } from '../../quality/profiles.ts';
 import type { PlantInstances, VegetationLayer } from '../world/chunk-protocol.ts';
-import { underwaterTint } from '../env/water-tint.ts';
+import { underwaterLight } from '../env/look.ts';
 import { hashString, smoothstep } from '../world/noise.ts';
 import { buildPlantShape, type LeafStyle, type PlantShape } from './shapes.ts';
 import { createLeafMask } from './leaf-masks.ts';
@@ -186,7 +186,7 @@ export class Vegetation {
     const sx = sin(t.add(phase)).add(sin(t.mul(1.7).add(phase.mul(1.3))).mul(0.35));
     const sz = cos(t.mul(0.8).add(phase.mul(0.7))).mul(0.6);
     material.positionNode = positionLocal.add(vec3(sx, 0, sz).mul(amount.mul(bend)));
-    material.colorNode = underwaterTint;
+    if (config.aquatic) material.colorNode = underwaterLight(this.profile);
 
     if (this.leafStyle === 'cutout') {
       // maskNode toimii myös varjossa, toisin kuin opacityNode + alphaTest.

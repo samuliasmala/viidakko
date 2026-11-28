@@ -16,7 +16,7 @@ function buildChunk(req: ChunkRequest): ChunkResult {
 
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
-  const colors = new Float32Array(vertexCount * 3);
+  const colors = new Float32Array(vertexCount * 4);
   const color: Rgb = { r: 0, g: 0, b: 0 };
   const eps = Math.max(0.5, step * 0.5);
   let minY = Infinity;
@@ -38,8 +38,9 @@ function buildChunk(req: ChunkRequest): ChunkResult {
       const v = (j * (n + 1) + i) * 3;
       positions[v] = lx; positions[v + 1] = h; positions[v + 2] = lz;
       normals[v] = nx; normals[v + 1] = ny; normals[v + 2] = nz;
-      terrainColor(palette, terrain.seaFloor.depth, h, ny, color);
-      colors[v] = color.r; colors[v + 1] = color.g; colors[v + 2] = color.b;
+      const c = (j * (n + 1) + i) * 4;
+      colors[c + 3] = terrainColor(palette, terrain, req.ground, wx, wz, h - req.waterLevel, ny, color);
+      colors[c] = color.r; colors[c + 1] = color.g; colors[c + 2] = color.b;
       if (h < minY) minY = h;
       if (h > maxY) maxY = h;
     }
@@ -55,7 +56,8 @@ function buildChunk(req: ChunkRequest): ChunkResult {
     const s = src * 3;
     const d = (gridVerts + k) * 3;
     positions[d] = positions[s]; positions[d + 1] = positions[s + 1] - SKIRT_DEPTH; positions[d + 2] = positions[s + 2];
-    for (let c = 0; c < 3; c++) { normals[d + c] = normals[s + c]; colors[d + c] = colors[s + c]; }
+    for (let c = 0; c < 3; c++) normals[d + c] = normals[s + c];
+    for (let c = 0; c < 4; c++) colors[(gridVerts + k) * 4 + c] = colors[src * 4 + c];
   });
 
   const indexCount = n * n * 6 + perimeter.length * 12;

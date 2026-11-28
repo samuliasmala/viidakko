@@ -24,11 +24,20 @@ const terrainSchema = z.strictObject({
   }),
   colors: z.strictObject({
     sand: hexColor,
+    /** Kostea hiekka vesirajassa. */
+    wetSand: hexColor.default('#c2a468'),
     grass: hexColor,
     rock: hexColor,
     seabed: hexColor,
     deep: hexColor,
   }),
+  /** Maan pintakuvio: laikkujen koko metreinä ja voimakkuus (0 = tasainen väri). */
+  detail: z.strictObject({
+    scale: positive.default(9),
+    contrast: fraction.default(0.14),
+    /** Laajojen sävyvaihteluiden voimakkuus. */
+    variation: fraction.default(0.5),
+  }).prefault({}),
 });
 
 const viewpointSchema = z.strictObject({
@@ -56,8 +65,20 @@ export const worldSchema = z.strictObject({
       direction: vec3.refine(([x, y, z]) => x * x + y * y + z * z > 0, 'Suunta ei voi olla [0, 0, 0]'),
       color: hexColor,
       intensity: z.number().min(0),
+      /** Auringon kehrän koko asteina ja sitä ympäröivän hehkun voimakkuus. */
+      size: z.number().min(0).max(20).default(2.2),
+      glow: z.number().min(0).max(2).default(0.5),
     }),
     ambient: z.strictObject({ sky: hexColor, ground: hexColor, intensity: z.number().min(0) }),
+    clouds: z.strictObject({
+      color: hexColor.default('#ffffff'),
+      shade: hexColor.default('#b9cfe6'),
+      /** Kuinka suuren osan taivaasta pilvet peittävät (0 = pilvetön). */
+      cover: fraction.default(0.35),
+      /** Pilvien koko: suurempi luku = isommat pilvet. */
+      scale: positive.default(1),
+      speed: z.number().min(0).default(1),
+    }).prefault({}),
   }),
   water: z.strictObject({
     level: z.number(),
@@ -67,6 +88,27 @@ export const worldSchema = z.strictObject({
     underwaterFog: hexColor,
     visibility: positive,
     waveHeight: z.number().min(0).max(2),
+    foamColor: hexColor.default('#ffffff'),
+    /** Syvyys metreinä, jossa matalan veden väri on vaihtunut syvän väriksi. */
+    depthFade: positive.default(9),
+    /** Syvyys metreinä, jossa pohja ei enää näy pinnan läpi. */
+    clarity: positive.default(5),
+    /** Rantavaahdon vyöhykkeen leveys rantaviivasta metreinä (0 = ei vaahtoa). */
+    foamWidth: z.number().min(0).max(30).default(5),
+    /** Valon väreily pohjassa. `scale` on kuvion koko metreinä, `depth` syvyys, johon se yltää. */
+    caustics: z.strictObject({
+      strength: z.number().min(0).max(4).default(1),
+      scale: positive.default(12),
+      speed: z.number().min(0).default(1),
+      depth: positive.default(30),
+    }).prefault({}),
+    /** Vedessä leijuvat hiukkaset: suhteellinen määrä (profiili antaa enimmäismäärän) ja väri. */
+    particles: z.strictObject({
+      amount: fraction.default(0.7),
+      color: hexColor.default('#dff6ff'),
+    }).prefault({}),
+    /** Veden alla näkyvien valonsäteiden voimakkuus (näkyvät vain tasoilla, joiden profiili sallii ne). */
+    lightShafts: z.number().min(0).max(3).default(1),
   }),
   viewpoints: z.array(viewpointSchema).max(9),
   regions: z.array(regionRefSchema),
@@ -95,6 +137,13 @@ const vegetationRuleSchema = z.strictObject({
 export const regionSchema = z.strictObject({
   name: z.string().min(1),
   seed: z.number().int(),
+  /** Maan sävy alueen sisällä, esim. tumma ja sammaleinen latvuston alla. */
+  ground: z.strictObject({
+    color: hexColor,
+    strength: fraction.default(0.8),
+    /** Valoläikät maassa (0 = ei läikkiä). Korvaa varjot tasoilla, joilla niitä ei lasketa. */
+    dapple: fraction.default(0),
+  }).optional(),
   vegetation: z.array(vegetationRuleSchema).default([]),
 });
 
@@ -109,6 +158,10 @@ const plantBase = {
   /** Etäisyys metreinä, jonka jälkeen kasvi häviää (profiili antaa kertoimen). */
   drawDistance: positive,
   castShadow: z.boolean().default(false),
+  /** Kuinka paljon valo kuultaa lehden läpi, kun aurinko on sen takana. */
+  translucency: fraction.default(0.5),
+  /** Vesikasvi: saa veden värin ja valon väreilyn eikä nouse pinnan yläpuolelle, vaan taipuu pintaa pitkin. */
+  aquatic: z.boolean().default(false),
 };
 
 export const plantSchema = z.discriminatedUnion('shape', [

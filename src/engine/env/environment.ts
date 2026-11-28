@@ -9,6 +9,7 @@ import {
 } from 'three/tsl';
 import type { WorldConfig } from '../content/schema.ts';
 import type { QualityProfile } from '../../quality/profiles.ts';
+import { setLook } from './look.ts';
 
 const WATER_SIZE = 100;
 
@@ -57,6 +58,7 @@ export class Environment {
   apply(world: WorldConfig): void {
     this.world = world;
     const { sky, water } = world;
+    setLook(world, this.profile);
     this.zenith.value.set(sky.zenith);
     this.horizon.value.set(sky.horizon);
     this.sunColor.value.set(sky.sun.color);

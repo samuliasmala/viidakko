@@ -1,4 +1,5 @@
 import type { TerrainConfig } from '../content/schema.ts';
+import type { GroundTint } from './terrain.ts';
 
 /** Yhden alueen kasvisäännöt valmiiksi laskettuina workerille. */
 export interface VegetationLayer {
@@ -28,6 +29,8 @@ export interface ChunkRequest {
   segments: number;
   terrain: TerrainConfig;
   waterLevel: number;
+  /** Lohkoon osuvien alueiden maan sävyt. */
+  ground: GroundTint[];
   /** null = kasvit ovat jo ajan tasalla, lasketaan vain maasto. */
   vegetation: VegetationLayer[] | null;
 }
@@ -49,6 +52,7 @@ export interface ChunkResult {
   id: number;
   positions: Float32Array;
   normals: Float32Array;
+  /** Neljä lukua verteksiä kohden: väri ja valoläikkien voimakkuus. */
   colors: Float32Array;
   indices: Uint16Array | Uint32Array;
   minY: number;

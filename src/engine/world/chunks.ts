@@ -1,14 +1,17 @@
 import {
-  Box3, BufferAttribute, BufferGeometry, Mesh, MeshLambertNodeMaterial, Sphere, Vector3,
+  Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertNodeMaterial, Sphere, Vector3,
   type Scene,
 } from 'three/webgpu';
-import { attribute } from 'three/tsl';
-import { setWaterTint, underwaterTint } from '../env/water-tint.ts';
+import {
+  attribute, cos, float, length, mix, positionView, positionWorld, sin, smoothstep, time, uniform, vec2,
+} from 'three/tsl';
+import { look, sampleDetail, underwaterLight } from '../env/look.ts';
 import type { Content } from '../content/parse.ts';
 import type { WorldConfig } from '../content/schema.ts';
 import type { Vegetation } from '../vegetation/vegetation.ts';
 import type { QualityProfile } from '../../quality/profiles.ts';
 import type { ChunkRequest, ChunkResult } from './chunk-protocol.ts';
+import { GRASS_LINE, SAND_TOP, hexToLinear, type GroundTint } from './terrain.ts';
 
 interface Chunk {
   key: number;
@@ -42,6 +45,11 @@ export class ChunkManager {
   private readonly box = new Box3();
   private readonly wantedPool: Wanted[] = [];
   private readonly wanted: Wanted[] = [];
+  private readonly sand = uniform(new Color());
+  private readonly wetSand = uniform(new Color());
+  private readonly detailFrequency = uniform(1 / 9);
+  private readonly detailContrast = uniform(0.14);
+  private ground: GroundTint[] = [];
   private world: WorldConfig;
   private content: Content;
   private readonly vegetation: Vegetation;
@@ -67,9 +75,40 @@ export class ChunkManager {
       return w;
     });
 
-    this.material = new MeshLambertNodeMaterial();
-    this.material.colorNode = attribute('color', 'vec3').mul(underwaterTint);
+    this.material = this.createMaterial();
     this.setContent(content);
+  }
+
+  /** Verteksit antavat pohjavärin; tarkat rajat ja pintakuvio lasketaan pikseleittäin. */
+  private createMaterial(): MeshLambertNodeMaterial {
+    const material = new MeshLambertNodeMaterial();
+    const base = attribute('color', 'vec4');
+    const dapple = base.a;
+    const xz = positionWorld.xz;
+    const h = positionWorld.y.sub(look.waterLevel);
+    // Valoläikät liikkuvat hieman, kuin latvusto huojuisi tuulessa.
+    const flicker = vec2(sin(time.mul(0.7).add(xz.x.mul(0.3))), cos(time.mul(0.6).add(xz.y.mul(0.3)))).mul(dapple.mul(0.012));
+    const uv = xz.mul(this.detailFrequency);
+    const detail = sampleDetail(uv.add(flicker));
+
+    const grass = smoothstep(GRASS_LINE - 0.02, GRASS_LINE + 0.02, h.add(detail.r.sub(0.5).mul(0.5)).add(detail.g.sub(0.5).mul(0.1)));
+    const drySand = float(1).sub(grass).mul(smoothstep(SAND_TOP, 1, h));
+    const wet = float(1).sub(smoothstep(0.1, 0.5, h.add(detail.g.sub(0.5).mul(0.12)))).mul(smoothstep(-0.5, -0.05, h));
+    const color = mix(mix(base.rgb, this.sand, drySand), this.wetSand, wet);
+
+    const contrast = this.detailContrast.mul(grass.mul(0.6).add(0.4)).add(dapple);
+    let shade = mix(float(1).sub(contrast), contrast.add(1), smoothstep(0.34, 0.62, detail.r)).mul(detail.g.mul(0.14).add(0.93));
+    if (this.profile.surfaceDetail >= 2) shade = shade.mul(sampleDetail(uv.mul(0.19)).a.mul(0.24).add(0.88));
+    if (this.profile.surfaceDetail >= 3) {
+      const near = float(1).sub(smoothstep(8, 30, length(positionView)));
+      shade = shade.mul(sampleDetail(uv.mul(5.3)).g.sub(0.5).mul(near).mul(0.22).add(1));
+    }
+    // Hiekan aaltokuviot veden alla ja vesirajassa.
+    const ripples = sin(xz.x.mul(1.9).add(xz.y.mul(1.3)).add(detail.r.mul(7)));
+    shade = shade.mul(ripples.mul(float(1).sub(smoothstep(-0.3, 0.4, h))).mul(0.05).add(1));
+
+    material.colorNode = color.mul(shade).mul(underwaterLight(this.profile));
+    return material;
   }
 
   get loadedCount(): number {
@@ -91,7 +130,17 @@ export class ChunkManager {
     this.vegetation.setContent(content);
     this.version++;
     if (resized) for (const chunk of [...this.chunks.values()]) this.remove(chunk);
-    setWaterTint(world);
+    const { colors, detail } = world.terrain;
+    const sand = hexToLinear(colors.sand);
+    const wetSand = hexToLinear(colors.wetSand);
+    this.sand.value.setRGB(sand.r, sand.g, sand.b);
+    this.wetSand.value.setRGB(wetSand.r, wetSand.g, wetSand.b);
+    this.detailFrequency.value = 1 / detail.scale;
+    this.detailContrast.value = detail.contrast;
+    this.ground = world.regions.flatMap((ref) => {
+      const ground = content.regions.get(ref.id)?.ground;
+      return ground ? [{ center: ref.center, radius: ref.radius, color: hexToLinear(ground.color), strength: ground.strength, dapple: ground.dapple }] : [];
+    });
     this.timer = UPDATE_INTERVAL;
   }
 
@@ -170,6 +219,7 @@ export class ChunkManager {
     this.pending.set(id, { key: chunk.key, segments, version: this.version, size, withPlants });
     const req: ChunkRequest = {
       id, cx: chunk.cx, cz: chunk.cz, size, segments, terrain: this.world.terrain, waterLevel: this.world.water.level,
+      ground: this.ground,
       vegetation: withPlants ? this.vegetation.layersFor(this.content, chunk.cx, chunk.cz, size) : null,
     };
     this.workers[this.nextWorker++ % this.workers.length].postMessage(req);
@@ -188,7 +238,7 @@ export class ChunkManager {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(result.positions, 3));
     geometry.setAttribute('normal', new BufferAttribute(result.normals, 3));
-    geometry.setAttribute('color', new BufferAttribute(result.colors, 3));
+    geometry.setAttribute('color', new BufferAttribute(result.colors, 4));
     geometry.setIndex(new BufferAttribute(result.indices, 1));
     this.box.min.set(0, result.minY, 0);
     this.box.max.set(info.size, result.maxY, info.size);

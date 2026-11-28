@@ -9,17 +9,20 @@
     "seaFloor": { "depth": 20, "shelfWidth": 70, "duneScale": 22, "duneHeight": 1.4 },
     "colors": {
       "sand": "#f0dca0",
+      "wetSand": "#d0b077",
       "grass": "#5fa83c",
       "rock": "#857a6c",
       "seabed": "#d9c58e",
       "deep": "#2f6f7d"
-    }
+    },
+    "detail": { "scale": 9, "contrast": 0.14, "variation": 0.5 }
   },
   "sky": {
     "zenith": "#3d8fd6",
     "horizon": "#bfe3ee",
-    "sun": { "direction": [0.45, 0.75, 0.35], "color": "#fff1d0", "intensity": 0.85 },
-    "ambient": { "sky": "#dcecff", "ground": "#8a8f5a", "intensity": 0.5 }
+    "sun": { "direction": [0.45, 0.75, 0.35], "color": "#fff1d0", "intensity": 0.85, "size": 2.2, "glow": 0.5 },
+    "ambient": { "sky": "#dcecff", "ground": "#8a8f5a", "intensity": 0.5 },
+    "clouds": { "color": "#ffffff", "shade": "#b9cfe6", "cover": 0.35, "scale": 1, "speed": 1 }
   },
   "water": {
     "level": 0,
@@ -28,7 +31,14 @@
     "surfaceFromBelow": "#9fe6ec",
     "underwaterFog": "#13708a",
     "visibility": 45,
-    "waveHeight": 0.12
+    "waveHeight": 0.12,
+    "foamColor": "#ffffff",
+    "depthFade": 9,
+    "clarity": 5,
+    "foamWidth": 5,
+    "caustics": { "strength": 1, "scale": 12, "speed": 1, "depth": 30 },
+    "particles": { "amount": 0.7, "color": "#dff6ff" },
+    "lightShafts": 1
   },
   "viewpoints": [
     { "name": "Ranta", "position": [0, 2.8, 116], "heading": 180 },

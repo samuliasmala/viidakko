@@ -9,5 +9,6 @@
   "colorVariation": 0.15,
   "sway": { "amount": 1.2, "speed": 0.5 },
   "baseDensity": 25,
-  "drawDistance": 70
+  "drawDistance": 70,
+  "aquatic": true
 }
