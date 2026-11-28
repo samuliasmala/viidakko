@@ -3,6 +3,7 @@ import { MathUtils, NeutralToneMapping, PerspectiveCamera, Scene, WebGPURenderer
 import { onContentChange, readContent } from './engine/content/load.ts';
 import type { Content } from './engine/content/parse.ts';
 import { Environment } from './engine/env/environment.ts';
+import { Particles } from './engine/env/particles.ts';
 import { ChunkManager } from './engine/world/chunks.ts';
 import { Vegetation } from './engine/vegetation/vegetation.ts';
 import { Player } from './engine/player.ts';
@@ -45,6 +46,7 @@ async function start(): Promise<void> {
   const camera = new PerspectiveCamera(70, innerWidth / innerHeight, 0.1, profile.viewDistance);
   const env = new Environment(scene, content.world, profile);
   env.enableShadows();
+  const particles = new Particles(scene, content.world, profile);
   const vegetation = new Vegetation(scene, profile, profile.leafStyle);
   const chunks = new ChunkManager(scene, content, profile, vegetation);
   const player = new Player(content.world);
@@ -89,6 +91,7 @@ async function start(): Promise<void> {
     errorBox.hide();
     content = result.content;
     env.apply(content.world);
+    particles.apply(content.world);
     chunks.setContent(content);
     player.setWorld(content.world);
   });
@@ -132,6 +135,7 @@ async function start(): Promise<void> {
     }
     chunks.update(dt, camera.position, viewDistance);
     env.update(camera, viewDistance, camera.position);
+    particles.update(env.underwater.value > 0);
     renderer.render(scene, camera);
     bench?.record(dtMs, renderer);
 
