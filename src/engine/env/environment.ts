@@ -269,7 +269,9 @@ export class Environment {
     const lap = sin(t.mul(1.1).add(ripplesA.r.mul(6.3))).mul(0.5).add(0.5);
     const edge = float(1).sub(smoothstep(0.1, lap.mul(0.6).add(0.35), offshore));
     const bands = smoothstep(0.55, 0.92, sin(offshore.div(this.foamWidth.add(0.001)).mul(15).add(t.mul(1.4)).add(ripplesA.a.mul(4))));
-    const reach = float(1).sub(smoothstep(this.foamWidth.mul(0.3), this.foamWidth.add(0.001), offshore));
+    // Syvyysraja estää vaahdon jyrkillä vedenalaisilla rinteillä, joilla etäisyysarvio on liian pieni.
+    const reach = float(1).sub(smoothstep(this.foamWidth.mul(0.3), this.foamWidth.add(0.001), offshore))
+      .mul(float(1).sub(smoothstep(this.foamWidth.mul(0.2), this.foamWidth.mul(0.4).add(0.001), depth)));
     const foam = clamp(edge.add(bands.mul(reach).mul(smoothstep(0.3, 0.55, ripplesA.g)).mul(0.8)), 0, 1)
       .mul(smoothstep(-0.6, 0, offshore)).mul(clamp(this.foamWidth.mul(100), 0, 1));
 
