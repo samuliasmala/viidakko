@@ -4,6 +4,7 @@ import { onContentChange, readContent } from './engine/content/load.ts';
 import type { Content } from './engine/content/parse.ts';
 import { Environment } from './engine/env/environment.ts';
 import { Particles } from './engine/env/particles.ts';
+import { createPostProcessing } from './engine/post.ts';
 import { ChunkManager } from './engine/world/chunks.ts';
 import { Vegetation } from './engine/vegetation/vegetation.ts';
 import { Player } from './engine/player.ts';
@@ -47,6 +48,7 @@ async function start(): Promise<void> {
   const env = new Environment(scene, content.world, profile);
   env.enableShadows();
   const particles = new Particles(scene, content.world, profile);
+  const post = createPostProcessing(renderer, scene, camera, profile);
   const vegetation = new Vegetation(scene, profile, profile.leafStyle);
   const chunks = new ChunkManager(scene, content, profile, vegetation);
   const player = new Player(content.world);
@@ -136,7 +138,8 @@ async function start(): Promise<void> {
     chunks.update(dt, camera.position, viewDistance);
     env.update(camera, viewDistance, camera.position);
     particles.update(env.underwater.value > 0);
-    renderer.render(scene, camera);
+    if (post) post.render();
+    else renderer.render(scene, camera);
     bench?.record(dtMs, renderer);
 
     governor.sample(dtMs, chunks.busy);
