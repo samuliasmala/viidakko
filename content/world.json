@@ -1,0 +1,63 @@
+{
+  "chunkSize": 64,
+  "bounds": { "radius": 480 },
+  "spawn": { "position": [0, 116], "heading": 180 },
+  "terrain": {
+    "seed": 20261128,
+    "island": { "center": [0, 0], "radius": 140, "height": 26, "coastNoise": 0.25, "beachWidth": 18 },
+    "hills": { "scale": 55, "height": 9 },
+    "seaFloor": { "depth": 20, "shelfWidth": 70, "duneScale": 22, "duneHeight": 1.4 },
+    "colors": {
+      "sand": "#f0dca0",
+      "grass": "#5fa83c",
+      "rock": "#857a6c",
+      "seabed": "#d9c58e",
+      "deep": "#2f6f7d"
+    }
+  },
+  "sky": {
+    "zenith": "#3d8fd6",
+    "horizon": "#bfe3ee",
+    "sun": { "direction": [0.45, 0.75, 0.35], "color": "#fff1d0", "intensity": 0.85 },
+    "ambient": { "sky": "#dcecff", "ground": "#8a8f5a", "intensity": 0.5 }
+  },
+  "water": {
+    "level": 0,
+    "shallowColor": "#38c2c4",
+    "deepColor": "#0f5f78",
+    "surfaceFromBelow": "#9fe6ec",
+    "underwaterFog": "#13708a",
+    "visibility": 45,
+    "waveHeight": 0.12
+  },
+  "viewpoints": [
+    { "name": "Ranta", "position": [0, 2.8, 116], "heading": 180 },
+    { "name": "Vuoren huippu", "position": [-4, 34, 4], "heading": 200, "pitch": -12 },
+    { "name": "Merenpohja", "position": [40, -14, 190], "heading": 150, "pitch": -5 }
+  ],
+  "regions": [],
+  "bench": {
+    "duration": 90,
+    "route": [
+      [0, 4.2, 112],
+      [0, 1.2, 138],
+      [6, -2.5, 158],
+      [25, -9, 185],
+      [70, -12, 195],
+      [125, -11, 165],
+      [165, -4.5, 110],
+      [160, -1.2, 75],
+      [148, 1.2, 55],
+      [128, 3.5, 30],
+      [70, 38, 10],
+      [0, 45, -20],
+      [-70, 38, -50],
+      [-125, 12, -55],
+      [-165, -4, -30],
+      [-175, -4, 50],
+      [-95, -3, 140],
+      [-40, 2.5, 130],
+      [0, 4.2, 112]
+    ]
+  }
+}
