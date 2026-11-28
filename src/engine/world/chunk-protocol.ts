@@ -57,5 +57,7 @@ export interface ChunkResult {
   indices: Uint16Array | Uint32Array;
   minY: number;
   maxY: number;
+  /** Maanpinnan matalin kohta ilman lohkon helmoja. */
+  surfaceMinY: number;
   plants: PlantInstances[] | null;
 }

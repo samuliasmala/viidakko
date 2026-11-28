@@ -4,7 +4,7 @@ import {
 } from 'three/webgpu';
 import {
   clamp, cos, diffuseColor, dot, instanceColor, max, min, modelWorldMatrix, normalWorld, positionGeometry, positionLocal, sin,
-  texture, time, uniform, uv, vec3, vec4,
+  texture, time, uniform, uv, varying, vec3, vec4,
 } from 'three/tsl';
 import type { Content } from '../content/parse.ts';
 import type { PlantConfig } from '../content/schema.ts';
@@ -192,7 +192,9 @@ export class Vegetation {
       const top = look.waterLevel.sub(0.15);
       const over = max(swayed.y.sub(top), 0).mul(0.6);
       material.positionNode = vec3(swayed.x.add(cos(phase).mul(over)), min(swayed.y, top).sub(over.mul(0.05)), swayed.z.add(sin(phase).mul(over)));
-      material.colorNode = underwaterLight(this.profile);
+      // Kevyillä tasoilla väreily lasketaan vertekseissä: lehtiä piirtyy päällekkäin, ja näyte jokaisessa pikselissä maksaisi liikaa.
+      const light = underwaterLight(this.profile);
+      material.colorNode = this.profile.causticsDetail >= 2 ? light : varying(light);
     } else {
       material.positionNode = swayed;
     }

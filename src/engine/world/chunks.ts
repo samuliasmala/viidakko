@@ -29,6 +29,8 @@ interface Pending { key: number; segments: number; version: number; size: number
 interface Wanted { cx: number; cz: number; segments: number; dist: number }
 
 const MAX_IN_FLIGHT = 4;
+/** Korkeus vedenpinnasta, johon kostea hiekka yltää. */
+const WET_TOP = 0.5;
 const UPDATE_INTERVAL = 0.2;
 
 const chunkKey = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
@@ -37,6 +39,8 @@ const byDistance = (a: Wanted, b: Wanted) => a.dist - b.dist;
 /** Lataa ja poistaa maastolohkoja kulkijan ympäriltä. Lohkot generoidaan Web Workereissa. */
 export class ChunkManager {
   readonly material: MeshLambertNodeMaterial;
+  /** Kevyempi materiaali lohkoille, jotka ovat kokonaan kuivalla maalla. */
+  private readonly landMaterial: MeshLambertNodeMaterial;
   private readonly chunks = new Map<number, Chunk>();
   private readonly pending = new Map<number, Pending>();
   private readonly workers: Worker[];
@@ -75,12 +79,16 @@ export class ChunkManager {
       return w;
     });
 
-    this.material = this.createMaterial();
+    this.material = this.createMaterial(true);
+    this.landMaterial = this.createMaterial(false);
     this.setContent(content);
   }
 
-  /** Verteksit antavat pohjavärin; tarkat rajat ja pintakuvio lasketaan pikseleittäin. */
-  private createMaterial(): MeshLambertNodeMaterial {
+  /**
+   * Verteksit antavat pohjavärin; tarkat rajat ja pintakuvio lasketaan pikseleittäin.
+   * `shore` = lohko ulottuu veteen tai vesirajaan, joten se tarvitsee myös kostean hiekan ja valon väreilyn.
+   */
+  private createMaterial(shore: boolean): MeshLambertNodeMaterial {
     const material = new MeshLambertNodeMaterial();
     const base = attribute('color', 'vec4');
     const dapple = base.a;
@@ -93,8 +101,9 @@ export class ChunkManager {
 
     const grass = smoothstep(GRASS_LINE - 0.02, GRASS_LINE + 0.02, h.add(detail.r.sub(0.5).mul(0.5)).add(detail.g.sub(0.5).mul(0.1)));
     const drySand = float(1).sub(grass).mul(smoothstep(SAND_TOP, 1, h));
-    const wet = float(1).sub(smoothstep(0.1, 0.5, h.add(detail.g.sub(0.5).mul(0.12)))).mul(smoothstep(-0.5, -0.05, h));
-    const color = mix(mix(base.rgb, this.sand, drySand), this.wetSand, wet);
+    const dry = mix(base.rgb, this.sand, drySand);
+    const wet = float(1).sub(smoothstep(0.1, WET_TOP, h.add(detail.g.sub(0.5).mul(0.12)))).mul(smoothstep(-0.5, -0.05, h));
+    const color = shore ? mix(dry, this.wetSand, wet) : dry;
 
     const contrast = this.detailContrast.mul(grass.mul(0.6).add(0.4)).add(dapple);
     let shade = mix(float(1).sub(contrast), contrast.add(1), smoothstep(0.34, 0.62, detail.r)).mul(detail.g.mul(0.14).add(0.93));
@@ -103,10 +112,13 @@ export class ChunkManager {
       const near = float(1).sub(smoothstep(8, 30, length(positionView)));
       shade = shade.mul(sampleDetail(uv.mul(5.3)).g.sub(0.5).mul(near).mul(0.22).add(1));
     }
+    if (!shore) {
+      material.colorNode = color.mul(shade);
+      return material;
+    }
     // Hiekan aaltokuviot veden alla ja vesirajassa.
     const ripples = sin(xz.x.mul(1.9).add(xz.y.mul(1.3)).add(detail.r.mul(7)));
     shade = shade.mul(ripples.mul(float(1).sub(smoothstep(-0.3, 0.4, h))).mul(0.05).add(1));
-
     material.colorNode = color.mul(shade).mul(underwaterLight(this.profile));
     return material;
   }
@@ -245,11 +257,13 @@ export class ChunkManager {
     geometry.boundingBox = this.box.clone();
     geometry.boundingSphere = this.box.getBoundingSphere(new Sphere());
 
+    const material = result.surfaceMinY > this.world.water.level + WET_TOP + 0.1 ? this.landMaterial : this.material;
     if (chunk.mesh) {
       chunk.mesh.geometry.dispose();
       chunk.mesh.geometry = geometry;
+      chunk.mesh.material = material;
     } else {
-      chunk.mesh = new Mesh(geometry, this.material);
+      chunk.mesh = new Mesh(geometry, material);
       chunk.mesh.position.set(chunk.cx * info.size, 0, chunk.cz * info.size);
       chunk.mesh.receiveShadow = this.profile.shadows;
       chunk.mesh.matrixAutoUpdate = false;

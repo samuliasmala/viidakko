@@ -86,7 +86,7 @@ function buildChunk(req: ChunkRequest): ChunkResult {
   }
 
   const plants = req.vegetation ? scatterChunk(cx, cz, size, terrain, req.waterLevel, req.vegetation) : null;
-  return { id: req.id, positions, normals, colors, indices, minY: minY - SKIRT_DEPTH, maxY, plants };
+  return { id: req.id, positions, normals, colors, indices, minY: minY - SKIRT_DEPTH, maxY, surfaceMinY: minY, plants };
 }
 
 const scope = self as unknown as {

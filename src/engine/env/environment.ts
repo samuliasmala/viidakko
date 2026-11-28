@@ -180,14 +180,17 @@ export class Environment {
     const p = dir.xz.div(max(dir.y, 0).add(0.6)).mul(this.cloudFrequency);
     const drift = time.mul(this.cloudSpeed).mul(0.003);
     const baseUv = p.mul(0.75).add(drift.mul(vec2(1, 0.35)));
-    let density: Node<'float'> = sampleDetail(baseUv).a.mul(0.64).add(sampleDetail(p.mul(2.1).add(drift.mul(vec2(1.7, -0.6)))).r.mul(0.36));
+    const base = sampleDetail(baseUv);
+    // Kevyin taso lukee hienomman muodon saman näytteen toisesta kanavasta.
+    const lumps = this.profile.cloudDetail >= 2 ? sampleDetail(p.mul(2.1).add(drift.mul(vec2(1.7, -0.6)))).r : base.r;
+    let density: Node<'float'> = base.a.mul(0.64).add(lumps.mul(0.36));
     if (this.profile.cloudDetail >= 3) density = density.add(sampleDetail(p.mul(4.6).add(drift.mul(vec2(2.4, 0.8)))).g.sub(0.5).mul(0.07));
     const cover = smoothstep(this.cloudThreshold, this.cloudThreshold.add(0.05), density).mul(smoothstep(0.015, 0.14, dir.y));
     let lit: Node<'float'>;
     if (this.profile.cloudDetail >= 2) {
       // Tiheys auringon suunnassa kertoo, kumpi puoli pilvestä on varjossa.
       const towardSun = sampleDetail(baseUv.add(this.sunDir.xz.mul(0.05))).a;
-      lit = clamp(sampleDetail(baseUv).a.sub(towardSun).mul(2.6).add(0.72), 0, 1);
+      lit = clamp(base.a.sub(towardSun).mul(2.6).add(0.72), 0, 1);
     } else {
       lit = float(1).sub(smoothstep(this.cloudThreshold.add(0.1), this.cloudThreshold.add(0.4), density).mul(0.55));
     }

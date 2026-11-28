@@ -37,13 +37,13 @@ export interface QualityProfile {
   anisotropy: number;
   /** Maaston pintakuvion kerrokset: 1 = yksi näyte, 3 = myös lähikuvio. */
   surfaceDetail: 1 | 2 | 3;
-  /** Valon väreily veden alla: 1 = kaksi näytettä, 2 = lisäksi laaja vaihtelu, 3 = värien hajonta. */
+  /** Valon väreily veden alla: 1 = kaksi näytettä (kasveissa vertekseittäin), 2 = lisäksi laaja vaihtelu, 3 = värien hajonta. */
   causticsDetail: 1 | 2 | 3;
   /** Vedenpinnan väreet ja kimallus: kerrosten määrä. */
   waterDetail: 1 | 2 | 3;
   /** Rantaviivan syvyyskartan koko pikseleinä. */
   shoreMapSize: number;
-  /** Pilvien kerrokset: 1 = muoto, 2 = myös varjostus, 3 = myös hienot reunat. */
+  /** Pilvien kerrokset: 1 = muoto yhdestä näytteestä, 2 = myös varjostus, 3 = myös hienot reunat. */
   cloudDetail: 1 | 2 | 3;
   /** Valonsäteet veden alla: kerrosten määrä (0 = ei säteitä). */
   lightShafts: 0 | 1 | 2;
