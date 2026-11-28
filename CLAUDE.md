@@ -152,8 +152,8 @@ Valitse aina kevyin taso, jolla toive toteutuu.
 
 - `npm run dev` käynnistää kehityspalvelimen osoitteeseen `http://localhost:5173`.
   Tailscale jakaa sen osoitteeseen `http://claude-samuli:5173` (puhelin Tailscalessa).
-  WebGPU toimii puhelimessa vain HTTPS:llä: `https://claude-samuli.tail7d7425.ts.net`,
-  kun HTTPS on sallittu Tailscalen hallinnassa. Ilman sitä puhelin käyttää WebGL 2:ta.
+  WebGPU toimii puhelimessa vain HTTPS:llä: `https://claude-samuli.tail7d7425.ts.net:8443`
+  (portti 443 on koneen Caddyn käytössä). Pelkällä HTTP:llä puhelin käyttää WebGL 2:ta.
   Sisältötiedoston tallennus päivittää maailman selaimessa heti ilman uudelleenlatausta,
   ja kulkija pysyy paikallaan. Virheellinen tiedosto näyttää suomenkielisen ilmoituksen.
 - `npm run check` ajaa tyyppitarkistuksen ja sisällön tarkistuksen.
