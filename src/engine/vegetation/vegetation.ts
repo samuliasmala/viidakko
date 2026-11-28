@@ -3,13 +3,14 @@ import {
   type Scene,
 } from 'three/webgpu';
 import {
-  clamp, cos, instanceColor, modelWorldMatrix, positionGeometry, positionLocal, sin, texture, time, uniform, uv, vec3, vec4,
+  clamp, cos, diffuseColor, dot, instanceColor, max, min, modelWorldMatrix, normalWorld, positionGeometry, positionLocal, sin,
+  texture, time, uniform, uv, vec3, vec4,
 } from 'three/tsl';
 import type { Content } from '../content/parse.ts';
 import type { PlantConfig } from '../content/schema.ts';
 import type { QualityProfile } from '../../quality/profiles.ts';
 import type { PlantInstances, VegetationLayer } from '../world/chunk-protocol.ts';
-import { underwaterLight } from '../env/look.ts';
+import { look, underwaterLight } from '../env/look.ts';
 import { hashString, smoothstep } from '../world/noise.ts';
 import { buildPlantShape, type LeafStyle, type PlantShape } from './shapes.ts';
 import { createLeafMask } from './leaf-masks.ts';
@@ -185,8 +186,19 @@ export class Vegetation {
     const t = time.mul(speed);
     const sx = sin(t.add(phase)).add(sin(t.mul(1.7).add(phase.mul(1.3))).mul(0.35));
     const sz = cos(t.mul(0.8).add(phase.mul(0.7))).mul(0.6);
-    material.positionNode = positionLocal.add(vec3(sx, 0, sz).mul(amount.mul(bend)));
-    if (config.aquatic) material.colorNode = underwaterLight(this.profile);
+    const swayed = positionLocal.add(vec3(sx, 0, sz).mul(amount.mul(bend)));
+    if (config.aquatic) {
+      // Pinnan yli kasvava osa kääntyy kellumaan pintaa pitkin kasvin omaan suuntaan.
+      const top = look.waterLevel.sub(0.15);
+      const over = max(swayed.y.sub(top), 0).mul(0.6);
+      material.positionNode = vec3(swayed.x.add(cos(phase).mul(over)), min(swayed.y, top).sub(over.mul(0.05)), swayed.z.add(sin(phase).mul(over)));
+      material.colorNode = underwaterLight(this.profile);
+    } else {
+      material.positionNode = swayed;
+    }
+    // Lehti hohtaa, kun aurinko paistaa sen läpi takaa.
+    const backlight = max(dot(normalWorld, look.sunDir).negate(), 0);
+    material.emissiveNode = diffuseColor.rgb.mul(look.sunLight).mul(backlight.mul(config.translucency));
 
     if (this.leafStyle === 'cutout') {
       // maskNode toimii myös varjossa, toisin kuin opacityNode + alphaTest.

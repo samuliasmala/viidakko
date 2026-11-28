@@ -25,12 +25,20 @@ class Builder {
   readonly colors: number[] = [];
   readonly uvs: number[] = [];
   readonly indices: number[] = [];
+  /** Pehmennetyt normaalit: suunta ja paino verteksiä kohden (paino 0 = pinnan oma normaali). */
+  private readonly soft: number[] = [];
 
   vertex(p: Vector3, c: Rgb, u = SOLID_UV, v = SOLID_UV): number {
     this.positions.push(p.x, p.y, p.z);
     this.colors.push(c.r, c.g, c.b);
     this.uvs.push(u, v);
+    this.soft.push(0, 0, 0, 0);
     return this.positions.length / 3 - 1;
+  }
+
+  /** Kääntää verteksin normaalia annettuun suuntaan, jotta lehvästö varjostuu yhtenä muotona eikä levyinä. */
+  soften(index: number, direction: Vector3, weight: number): void {
+    this.soft.splice(index * 4, 4, direction.x, direction.y, direction.z, weight);
   }
 
   tri(a: number, b: number, c: number): void {
@@ -44,6 +52,16 @@ class Builder {
     g.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
     g.setIndex(this.indices);
     g.computeVertexNormals();
+    const normals = g.getAttribute('normal');
+    const n = new Vector3();
+    for (let i = 0; i < normals.count; i++) {
+      const w = this.soft[i * 4 + 3];
+      if (w === 0) continue;
+      n.fromBufferAttribute(normals, i).multiplyScalar(1 - w);
+      n.x += this.soft[i * 4] * w; n.y += this.soft[i * 4 + 1] * w; n.z += this.soft[i * 4 + 2] * w;
+      n.normalize();
+      normals.setXYZ(i, n.x, n.y, n.z);
+    }
     g.computeBoundingBox();
     return g;
   }
@@ -52,6 +70,14 @@ class Builder {
 function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
   return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
 }
+
+function scaleRgb(c: Rgb, k: number): Rgb {
+  return { r: c.r * k, g: c.g * k, b: c.b * k };
+}
+
+/** Tyvi on varjossa: kasvin keskelle ja rungon juurelle ei pääse valoa. */
+const BASE_SHADE = 0.55;
+const baseShade = (t: number, reach: number) => BASE_SHADE + (1 - BASE_SHADE) * Math.min(1, t / reach) ** 0.7;
 
 interface LeafSpec {
   origin: Vector3;
@@ -87,10 +113,11 @@ function addLeaf(b: Builder, spec: LeafSpec, style: LeafStyle, detail: number): 
     const half = style === 'solid' ? (spec.width / 2) * Math.sqrt(Math.max(0, 4 * t * (1 - t))) : spec.width / 2;
     const center = tmpP.copy(spec.origin).addScaledVector(f, spec.length * t);
     center.y -= spec.droop * spec.length * t * t;
-    const color = mixRgb(spec.base, spec.tip, t);
+    const color = scaleRgb(mixRgb(spec.base, spec.tip, t), baseShade(t, 0.5));
     const left = b.vertex(center.clone().addScaledVector(s, -half), color, 0, t);
     const mid = b.vertex(center.clone().addScaledVector(n, fold * (1 - t)), color, 0.5, t);
     const right = b.vertex(center.clone().addScaledVector(s, half), color, 1, t);
+    for (const index of [left, mid, right]) b.soften(index, UP, 0.35);
     if (prev) {
       b.tri(prev[0], left, prev[1]); b.tri(prev[1], left, mid);
       b.tri(prev[1], mid, prev[2]); b.tri(prev[2], mid, right);
@@ -109,7 +136,7 @@ function addTrunk(b: Builder, height: number, radius: number, sides: number, row
     const ring: number[] = [];
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
-      ring.push(b.vertex(new Vector3(Math.cos(a) * r + offset, height * t, Math.sin(a) * r), mixRgb(color, top, t * 0.5)));
+      ring.push(b.vertex(new Vector3(Math.cos(a) * r + offset, height * t, Math.sin(a) * r), scaleRgb(mixRgb(color, top, t * 0.5), baseShade(t, 0.15))));
     }
     if (prev) {
       for (let i = 0; i < sides; i++) {
@@ -123,7 +150,10 @@ function addTrunk(b: Builder, height: number, radius: number, sides: number, row
 }
 
 /** Latvuston lehtimöykky: cutout-tilassa kuvioitu taso, solid-tilassa kupera monikulmio. */
-function addCluster(b: Builder, center: Vector3, normal: Vector3, size: number, style: LeafStyle, detail: number, base: Rgb, tip: Rgb): void {
+function addCluster(
+  b: Builder, center: Vector3, normal: Vector3, size: number, style: LeafStyle, detail: number, base: Rgb, tip: Rgb, crown: Vector3,
+): void {
+  const first = b.positions.length / 3;
   const s = tmpS.crossVectors(normal, UP);
   if (s.lengthSq() < 1e-6) s.set(1, 0, 0);
   s.normalize();
@@ -133,6 +163,7 @@ function addCluster(b: Builder, center: Vector3, normal: Vector3, size: number, 
       b.vertex(center.clone().addScaledVector(s, u * size / 2).addScaledVector(t, v * size / 2), mixRgb(base, tip, (v + 1) / 2), (u + 1) / 2, (v + 1) / 2));
     b.tri(corners[0], corners[1], corners[2]);
     b.tri(corners[0], corners[2], corners[3]);
+    softenToward(b, first, crown);
     return;
   }
   const sides = 6 + detail * 2;
@@ -145,6 +176,17 @@ function addCluster(b: Builder, center: Vector3, normal: Vector3, size: number, 
     ring.push(b.vertex(p, base));
   }
   for (let i = 0; i < sides; i++) b.tri(mid, ring[i], ring[(i + 1) % sides]);
+  softenToward(b, first, crown);
+}
+
+const tmpOut = new Vector3();
+
+/** Latvuksen normaalit osoittamaan ulospäin latvuksen keskeltä, kuin se olisi yksi pyöreä muoto. */
+function softenToward(b: Builder, first: number, crown: Vector3): void {
+  for (let i = first; i < b.positions.length / 3; i++) {
+    tmpOut.set(b.positions[i * 3], b.positions[i * 3 + 1], b.positions[i * 3 + 2]).sub(crown).normalize();
+    b.soften(i, tmpOut, 0.7);
+  }
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -198,6 +240,9 @@ export function buildPlantShape(id: string, plant: PlantConfig, style: LeafStyle
       const lean = plant.trunkHeight * 0.06;
       addTrunk(b, plant.trunkHeight, plant.trunkRadius, 4 + detail, 2 + detail, lean, stem, stem);
       const normal = new Vector3();
+      const crown = new Vector3(lean, plant.trunkHeight - plant.canopyRadius * 0.5, 0);
+      // Oma satunnaisjono väreille, jotta latvuksen muoto pysyy ennallaan.
+      const shadeRandom = rng(hashString(`${id}#shade`));
       for (let i = 0; i < plant.clusters; i++) {
         const k = (i + 0.5) / plant.clusters;
         const r = plant.canopyRadius * Math.sqrt(k);
@@ -208,7 +253,8 @@ export function buildPlantShape(id: string, plant: PlantConfig, style: LeafStyle
           Math.sin(a) * r,
         );
         normal.set(Math.cos(a) * k * 0.8, 1, Math.sin(a) * k * 0.8).normalize();
-        addCluster(b, center, normal, plant.clusterSize * (0.8 + random() * 0.4), style, detail, leaf, tip);
+        const shade = 0.78 + 0.34 * shadeRandom();
+        addCluster(b, center, normal, plant.clusterSize * (0.8 + random() * 0.4), style, detail, scaleRgb(leaf, shade), scaleRgb(tip, shade), crown);
       }
       return finish(b, plant.trunkHeight + plant.canopyHeight, 'cluster');
     }
